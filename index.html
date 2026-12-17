@@ -916,7 +916,7 @@ const FSB=()=>'projects/'+FB.projectId+'/databases/(default)/documents',FSU=()=>
 const nv=x=>Number.isInteger(x)?{integerValue:String(x)}:{doubleValue:x},rd=f=>f?+(f.integerValue!==undefined?f.integerValue:f.doubleValue)||0:0;
 const fsV=o=>({c:{stringValue:o.c||''},n:{stringValue:o.n||''},p:nv(o.p||0),o:nv(o.o||0),a:nv(o.a?1:0),t:nv(o.t||0),b:{stringValue:o.b||''},d:nv(o.d?1:0)});
 const fsO=f=>({c:f.c&&f.c.stringValue||'',n:f.n&&f.n.stringValue||'',p:rd(f.p),o:rd(f.o),a:rd(f.a),t:rd(f.t),b:f.b&&f.b.stringValue||'',d:rd(f.d)});
-async function fbPush(obj){if(!fbOn())return;const t=await fbTok(),ks=Object.keys(obj);
+async function fbPush(obj){if(!fbOn())return;const t=await wTok(),ks=Object.keys(obj);
  for(let i=0;i<ks.length;i+=400){const w=ks.slice(i,i+400).map(b=>({update:{name:FSB()+'/overrides/'+b,fields:fsV(obj[b])}}));
   const r=await fetch(FSU()+':commit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({writes:w})});if(!r.ok)throw new Error('Firebase '+r.status)}}
 async function fbPull(full){if(!fbOn())return null;const since=full?0:Math.max(0,(+LS('olma_last_overrides')||0)-600000),rows=await fsQ('overrides',since),j={};let ch=false,mx=+LS('olma_last_overrides')||0;
@@ -929,7 +929,7 @@ async function commit(rows){const t=Date.now(),obj={};
  saveOV();rebuild();
  if(!rows.length)return;
  if(!fbOn()){toast('Saqlandi (faqat shu telefonda — Firebase ulanmagan)');return}
- try{await fbPush(obj);toast('Firebase’ga saqlandi: '+rows.length+' ta')}catch(e){toast('Firebase’ga yuborilmadi: '+e.message+'. Telefonda saqlandi')}}
+ try{await fbPush(obj);toast('Firebase’ga saqlandi: '+rows.length+' ta');return true}catch(e){toast('Firebase’ga yuborilmadi: '+e.message+'. Telefonda saqlandi')}}
 async function applyRows(rows){const d=diffRows(rows);
  if(!d.chg.length){toast('O’zgarish yo’q — baza eski holicha qoldi');return}
  if(!confirm('Bazaga qo’llaymi?\n\nYangi tovar (avtomatik qo’shiladi): '+d.a+'\nFaqat narxi/aksiyasi o’zgaradi: '+d.c+'\nO’zgarmagan (tegilmaydi): '+d.z))return;
@@ -1560,6 +1560,8 @@ $('pr_file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const st=
  try{const {tags}=await prReadPdf(f),bad=tags.filter(t=>t.err.length);
   IM=tags.filter(t=>!t.err.length).map(t=>({r:[t.barcode,t.kod||'',t.nom,t.narx,t.aksiya?t.eski:0,t.aksiya],d:t.sana,q:1,a:isBanan(t.nom)?1:0}));
   st.textContent=IM.length+' ta yorliq o’qildi'+(bad.length?'. DIQQAT: '+bad.length+' tasi o’qilmadi va PDF’ga kirmaydi (sahifa: '+[...new Set(bad.map(t=>t.sahifa))].join(', ')+')':'');
+  let ok=false;if(IM.length){st.textContent+=' · tekshirilmoqda…';try{const d=diffRows(IM.map(x=>x.r));if(!d.chg.length)ok=true;else ok=await commit(d.chg)}catch(_){}
+   if(ok)toast('Ma’lumotlar haqiqiyligi tasdiqlandi')}
   $('pr_imp').hidden=!IM.length;$('pr_is').hidden=!IM.some(x=>!x.a);$('pr_ia').hidden=!IM.some(x=>x.a)}
  catch(err){st.textContent='PDF o’qilmadi: '+err.message}e.target.value=''};
 $('pr_is').onclick=()=>{const a=IM.filter(x=>!x.a),N=300,box=$('pr_parts');box.replaceChildren();
