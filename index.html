@@ -651,14 +651,23 @@ async function readPdf(file){
       if(!t.nom)err.push("nom topilmadi");
       let kod=null;const kw=ws.find(w=>w.text.startsWith('КОД'));
       if(kw){
-        const s=ws.filter(w=>Math.abs(w.top-kw.top)<3&&kw.x0<=w.x0&&w.x0<kw.x0+60).sort((a,b)=>a.x0-b.x0).map(w=>w.text).join('').replace('КОД:','');
+        const s=ws.filter(w=>Math.abs(w.top-kw.top)<3&&kw.x0<=w.x0&&w.x0<kw.x0+60&&!DATE.test(w.text)).sort((a,b)=>a.x0-b.x0).map(w=>w.text).join('').replace('КОД:','');
         kod=s.replace(/\D/g,'')||null;
       }
       t.kod=kod;
       if(!t.aksiya&&!kod)t.warn.push("KOD topilmadi");
       const dt=ws.find(w=>DATE.test(w.text));t.sana=dt?dt.text:null;
       t.barcode=t.bt=null;
-      if(ce.i.length!==1)err.push("shtrix-kod rasmlari soni "+ce.i.length+" (1 bo‘lishi kerak)");
+      if(ce.i.length===0){
+        /* vektor shtrix-kod (rasm emas): chiziqlar ostidagi raqamdan o‘qiladi */
+        const cand=ws.filter(w=>NUM.test(w.text)&&w.size>5&&w.size<=12&&w.top>ptop&&(!kw||w.x1<=kw.x0+1));
+        if(cand.length===1){
+          const b=cand[0].text;t.vec=1;t.barcode=b;
+          if((b.length===13||b.length===8)&&eanOk(b))t.bt=(b.length===13?'EAN-13':'EAN-8')+' (matndan)';
+          else{t.bt='Code128 (matndan)';if(b.length===13||b.length===8)t.warn.push("shtrix-kod nazorat raqami mos kelmadi: "+b)}
+        }else err.push("shtrix-kod rasmi ham, shtrix-kod raqami ham topilmadi");
+      }
+      else if(ce.i.length!==1)err.push("shtrix-kod rasmlari soni "+ce.i.length+" (1 bo‘lishi kerak)");
       else{
         try{[t.barcode,t.bt]=decodeBarcode(row0(await getObj(ce.i[0])))}catch(e){err.push("rasmni o‘qib bo‘lmadi: "+e.message)}
         if(!t.barcode)err.push("shtrix-kod o‘qilmadi (nazorat raqami mos kelmadi)");
@@ -666,7 +675,7 @@ async function readPdf(file){
       if(t.aksiya&&t.narx!==null&&t.eski!==null&&t.eski<=t.narx)t.warn.push("eski narx ("+t.eski+") yangi narxdan ("+t.narx+") katta emas");
       pageTags.push(t);
     }
-    const n=pageTags.length,nImg=imgs.length,nCur=allw.filter(w=>w.text.toLowerCase()==='сум'&&w.size>=12).length,nDate=allw.filter(w=>DATE.test(w.text)).length;
+    const n=pageTags.length,nImg=imgs.length+pageTags.filter(t=>t.vec).length,nCur=allw.filter(w=>w.text.toLowerCase()==='сум'&&w.size>=8).length,nDate=allw.filter(w=>DATE.test(w.text)).length;
     if(!(n===nImg&&nImg===nCur&&nCur===nDate))problems.push(file.name+", "+pn+"-sahifa: yorliq="+n+", shtrix-rasm="+nImg+", narx belgisi="+nCur+", sana="+nDate+" — bular teng bo‘lishi kerak");
     tags.push(...pageTags);
   }
