@@ -652,7 +652,7 @@ async function readPdf(file){
       let kod=null;const kw=ws.find(w=>w.text.startsWith('КОД'));
       if(kw){
         const s=ws.filter(w=>Math.abs(w.top-kw.top)<3&&kw.x0<=w.x0&&w.x0<kw.x0+60&&!DATE.test(w.text)).sort((a,b)=>a.x0-b.x0).map(w=>w.text).join('').replace('КОД:','');
-        kod=s.replace(/\D/g,'')||null;
+        kod=s.replace(/^КОД:?/,'').replace(/[^\w\-\/А-Яа-я]/g,'')||null;
       }
       t.kod=kod;
       if(!t.aksiya&&!kod)t.warn.push("KOD topilmadi");
@@ -906,14 +906,16 @@ function saveOV(){try{localStorage.setItem('olma_ov_v1',JSON.stringify(OV))}catc
 function rebuild(){D=mergeD();infoOV();reindex();hist=hist.map(x=>by.get(x[0])).filter(Boolean);setCnt();if(window.kvInit)kvInit()}
 function rowN(r){return[String(r[0]).trim(),String(r[1]==null?'':r[1]).trim(),String(r[2]==null?'':r[2]).trim(),+r[3]||0,+r[4]||0,(r[5]&&r[5]!=='0')?1:0]}
 function resolveBc(c){let k=c,i=0;while(OV[k]&&OV[k].d&&OV[k].b&&i++<5)k=OV[k].b;const h=by.get(k);return h&&(h[0]===k||h[6]===k)?h[0]:null}
-function diffRows(rows){const mp=new Map();let a=0,c=0,z=0;
+function diffRows(rows){const mp=new Map();let a=0,c=0,z=0,k=0;
  for(const x of rows){const n=rowN(x);if(!n[0]||!n[2]||!(n[3]>0))continue;
   const pk=resolveBc(n[0]),o=pk?by.get(pk):null,tb=OV[n[0]];
   if(!o&&tb&&tb.d&&!tb.b)continue;
   if(!o){if(!mp.has(n[0])){a++;mp.set(n[0],n)}}
-  else if(o[3]!==n[3]||o[4]!==n[4]||(o[5]?1:0)!==n[5]){if(!mp.has(pk))c++;mp.set(pk,[pk,o[1],o[2],n[3],n[4],n[5],o[6]||''])}
-  else z++}
- return{chg:[...mp.values()],a,c,z}}
+  else{
+   const kc=!!(n[1]&&o[1]!==n[1]),pc=o[3]!==n[3]||o[4]!==n[4]||(o[5]?1:0)!==n[5];
+   if(kc||pc){if(!mp.has(pk)){if(pc)c++;else k++}mp.set(pk,[pk,kc?n[1]:o[1],o[2],n[3],n[4],n[5],o[6]||''])}
+   else z++}}
+ return{chg:[...mp.values()],a,c,z,k}}
 const fbJ=(u,body,form)=>fetch(u,{method:'POST',headers:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},body:form?body:JSON.stringify(body)}).then(x=>x.json());
 function fbSave(j){const o=AU()||{},id=j.id_token||j.idToken,rt=j.refresh_token||j.refreshToken,ex=+(j.expires_in||j.expiresIn||3600),a={id,rt,exp:Date.now()+ex*1000,email:j.email||o.email||''};try{localStorage.setItem('olma_fbauth',JSON.stringify(a))}catch(_){}return a}
 async function fbSignIn(email,pw){const j=await fbJ('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+FB.apiKey,{email,password:pw,returnSecureToken:true});
@@ -941,7 +943,7 @@ async function commit(rows){const t=Date.now(),obj={};
  try{await fbPush(obj);toast('Firebase’ga saqlandi: '+rows.length+' ta');return true}catch(e){toast('Firebase’ga yuborilmadi: '+e.message+'. Telefonda saqlandi')}}
 async function applyRows(rows){const d=diffRows(rows);
  if(!d.chg.length){toast('O’zgarish yo’q — baza eski holicha qoldi');return}
- if(!confirm('Bazaga qo’llaymi?\n\nYangi tovar (avtomatik qo’shiladi): '+d.a+'\nFaqat narxi/aksiyasi o’zgaradi: '+d.c+'\nO’zgarmagan (tegilmaydi): '+d.z))return;
+ if(!confirm('Bazaga qo’llaymi?\n\nYangi tovar (avtomatik qo’shiladi): '+d.a+'\nNarxi/aksiyasi o’zgaradi: '+d.c+'\nFaqat artikul kodi yangilanadi: '+d.k+'\nO’zgarmagan (tegilmaydi): '+d.z))return;
  await commit(d.chg)}
 async function fbSync(){if(!fbOn()){toast('Firebase ulanmagan');return}
  try{await exSync();await xsSync();const rem=await fbPull(true)||{},diff={};for(const b in OV)if(JSON.stringify(ovN(rem[b]))!==JSON.stringify(ovN(OV[b])))diff[b]=OV[b];
