@@ -1048,9 +1048,12 @@ async function anTok(){let r=null;try{r=JSON.parse(LS('olma_fbanon')||'null')}ca
 const wTok=async()=>{if(window.isAdm&&isAdm()){try{return await fbTok()}catch(_){}}return anTok()};
 /* Qoldiq (TSD’dan robot yozadi): stock/c24 */
 let STK={},STKT=0,stBusy=false,stErr=0;try{const z=JSON.parse(LS('olma_stock_v1')||'null');if(z){STK=z.q||{};STKT=z.t||0}}catch(_){}
-const stkIn=b=>{const q=STK[b];if(q===undefined)return'';const n=+(+q).toFixed(3),tm=STKT?new Date(STKT).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
- return'Qoldiq: <b style="color:'+(n<=0?'#d92d20':n<=5?'#c77700':'inherit')+'">'+(n<=0?'yo’q':String(n))+'</b>'+(tm?' · '+tm+' holatida':'')};
-const stkH=b=>'<div class="mt" id="stk" data-b="'+b+'">'+stkIn(b)+'</div>';
+const LV={};const stkIn=b=>{const q=STK[b],lv=LV[b]&&Date.now()-LV[b]<120000;if(q===undefined)return'';const n=+(+q).toFixed(3),tm=STKT?new Date(STKT).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
+ return'Qoldiq: <b style="color:'+(n<=0?'#d92d20':n<=5?'#c77700':'inherit')+'">'+(n<=0?'yo’q':String(n))+'</b>'+(lv?' · hozir':(tm?' · '+tm+' holatida':''))};
+const stkH=b=>{setTimeout(()=>stLive(b),60);return'<div class="mt" id="stk" data-b="'+b+'">'+stkIn(b)+'</div>'};
+async function stLive(b){try{if(LV[b]&&Date.now()-LV[b]<30000)return;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),7000);
+ const r=await fetch('/.netlify/functions/stock?bc='+encodeURIComponent(b),{signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json();
+ if(!j.ok||!j.known||j.q==null)return;STK[b]=j.q;LV[b]=Date.now();stkUp()}catch(_){}}
 function stkUp(){const e=document.getElementById('stk');if(e)e.innerHTML=stkIn(e.dataset.b)}
 async function stSync(){if(!fbOn()||stBusy)return;stBusy=true;
  try{const r=await fetch(FSU()+'/stock/c24',{headers:{Authorization:'Bearer '+await wTok()}});if(r.status===404){stBusy=false;return}
