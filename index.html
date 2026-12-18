@@ -214,6 +214,9 @@ main{padding-top:40px}
 .lgc::before{content:"";display:block;height:14px;margin:-20px -20px 16px;background:var(--patH) repeat-x 0 0/auto 100%}
 #res .c{position:relative;padding-right:52px}
 #res .c::after{content:"";position:absolute;top:0;right:0;bottom:0;width:30px;background:var(--patV) repeat-y 0 0/100% auto;pointer-events:none}
+#p1 .stsync{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+#stb{min-height:42px;font-size:14px;padding:0 14px;border-radius:12px}
+#stt{font-size:12.5px;font-weight:700;color:var(--mu)}
 </style>
 <script>
 /* Olma karta naqshi: sariq/qizil doira va yashil barg */
@@ -252,6 +255,7 @@ function olmaPat(x,X,Y,L,T,v){const s=T/2,n=Math.ceil(L/s),CY='#F6B621',CR='#EF3
 <div id="pt" class="pt">Narx tekshiruvi</div>
 <section id="p1">
  <div class="row"><input id="q" type="text" inputmode="search" placeholder="Barcode, artikul yoki nom…" autocomplete="off" autofocus><button id="cam1" class="ic" aria-label="Kamera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+ <div class="stsync"><button id="stb" class="g" type="button">⟳ Qoldiqni sinxronlash</button><span id="stt"></span></div>
  <div id="cambox" hidden><video id="v" playsinline muted></video><div class="aim"></div><span id="qs"></span><div class="cb"><button id="tc" class="g" hidden>Chiroq</button><button id="cx" class="g" aria-label="Yopish">✕</button></div><input id="zm" type="range" hidden aria-label="Zoom"></div>
  <div id="res"></div><div id="hist"></div>
 </section>
@@ -1051,6 +1055,17 @@ let STK={},STKT=0,stBusy=false,stErr=0;try{const z=JSON.parse(LS('olma_stock_v1'
 const LV={};const stkIn=b=>{const q=STK[b],lv=LV[b]&&Date.now()-LV[b]<120000;if(q===undefined)return'Qoldiq: <span style="color:var(--mu)">'+(STKT?'TSD’da topilmadi':'yuklanmoqda…')+'</span>';const n=+(+q).toFixed(3),tm=STKT?new Date(STKT).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
  return'Qoldiq: <b style="color:'+(n<=0?'#d92d20':n<=5?'#c77700':'inherit')+'">'+(n<=0?'yo’q':String(n))+'</b>'+(lv?' · hozir':(tm?' · '+tm+' holatida':''))};
 const stkH=b=>{setTimeout(()=>stLive(b),60);return'<div class="mt" id="stk" data-b="'+b+'">'+stkIn(b)+'</div>'};
+async function stAll(){const bt=document.getElementById('stb');if(!bt||bt.disabled)return;bt.disabled=true;bt.textContent='Yangilanmoqda…';
+ try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),40000);
+  const r=await fetch('/.netlify/functions/stock?all=1',{signal:ac.signal});clearTimeout(to);
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.error||('HTTP '+r.status));
+  STK=Object.assign({},STK,j.q);STKT=j.t;LS('olma_stock_v1',JSON.stringify({q:STK,t:j.t}));stkUp();stkLbl();
+  toast('Qoldiq yangilandi: '+j.n+' ta tovar'+(j.bad?' ('+j.bad+' ta paket xato — qayta bosing)':''))}
+ catch(e){toast('Qoldiq yangilanmadi: '+(e.name==='AbortError'?'vaqt tugadi':e.message))}
+ bt.disabled=false;bt.textContent='⟳ Qoldiqni sinxronlash'}
+function stkLbl(){const e=document.getElementById('stt');if(e&&STKT){e.textContent='Oxirgi: '+new Date(STKT).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · '+Object.keys(STK).length+' ta'}}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='stb')stAll()});
+setTimeout(stkLbl,300);
 async function stLive(b){try{if(LV[b]&&Date.now()-LV[b]<30000)return;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),7000);
  const r=await fetch('/.netlify/functions/stock?bc='+encodeURIComponent(b),{signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json();
  if(!j.ok||!j.known||j.q==null)return;STK[b]=j.q;LV[b]=Date.now();stkUp()}catch(_){}}
@@ -1058,7 +1073,7 @@ function stkUp(){const e=document.getElementById('stk');if(e)e.innerHTML=stkIn(e
 async function stSync(){if(!fbOn()||stBusy)return;stBusy=true;
  try{const r=await fetch(FSU()+'/stock/c24',{headers:{Authorization:'Bearer '+await wTok()}});if(r.status===404){if(Date.now()-stErr>6e5){stErr=Date.now();toast('Qoldiq bazada yo’q: stock/c24 topilmadi (robotni ishga tushiring)')}stBusy=false;return}
   if(!r.ok)throw new Error('Firebase '+r.status);const j=await r.json(),f=(j.fields||{}),t=rd(f.t);
-  if(t&&t!==STKT){const m=(f.q&&f.q.mapValue&&f.q.mapValue.fields)||{},q={};for(const k in m)q[k]=rd(m[k]);STK=q;STKT=t;LS('olma_stock_v1',JSON.stringify({q,t}));stkUp()}}
+  if(t&&t>STKT){const m=(f.q&&f.q.mapValue&&f.q.mapValue.fields)||{},q={};for(const k in m)q[k]=rd(m[k]);STK=q;STKT=t;LS('olma_stock_v1',JSON.stringify({q,t}));stkUp();stkLbl()}}
  catch(e){if(!/fetch|network|Load failed/i.test(e.message)&&Date.now()-stErr>6e5){stErr=Date.now();toast('Qoldiq xato: '+e.message)}}
  stBusy=false}
 let SY={};try{SY=JSON.parse(LS('olma_exsy')||'{}')}catch(_){}
