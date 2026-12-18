@@ -1036,8 +1036,9 @@ const toF=o=>{const f={};for(const k in o){const v=o[k];if(v===undefined||v===nu
 const fromF=f=>{const o={};for(const k in f){const v=f[k];o[k]=v.stringValue!==undefined?v.stringValue:v.integerValue!==undefined?+v.integerValue:v.doubleValue!==undefined?v.doubleValue:v.booleanValue}return o};
 async function fsQ(coll,since){const sq={from:[{collectionId:coll}],orderBy:[{field:{fieldPath:'t'}}]};
  if(since)sq.where={fieldFilter:{field:{fieldPath:'t'},op:'GREATER_THAN',value:{integerValue:String(since)}}};
- const r=await fetch(FSU()+':runQuery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:sq})});
- if(!r.ok)throw new Error('Firebase '+r.status);
+ let tk='',te='';try{tk=await anTok()}catch(e){te=e.message}
+ const r=await fetch(FSU()+':runQuery',{method:'POST',headers:tk?{'Content-Type':'application/json',Authorization:'Bearer '+tk}:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:sq})});
+ if(!r.ok){const bd=await r.text().catch(()=>'');throw new Error('Firebase '+r.status+' '+(tk?'[token bor]':'[token yo’q: '+te+']')+' '+bd.replace(/\s+/g,' ').slice(0,140))}
  return(await r.json()).filter(x=>x.document).map(x=>Object.assign(fromF(x.document.fields||{}),{_id:x.document.name.split('/').pop()}))}
 async function anTok(){let r=null;try{r=JSON.parse(LS('olma_fbanon')||'null')}catch(_){}
  if(r&&r.exp>Date.now()+60000)return r.id;let j=null;
@@ -1075,7 +1076,7 @@ async function exSync(){if(!fbOn())return;if(exBusy){exPend=true;return}exBusy=t
   LS('olma_last_expiry',String(mx));LS('olma_exsy',JSON.stringify(SY));LS('olma_exp_v1',JSON.stringify(EX));LS('olma_exdel',JSON.stringify(EXDEL));
   if(ch&&window.drawList)drawList();
   if(st)st.textContent='Muddat sinxroni: ✓ '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})
- }catch(e){const m=/403/.test(e.message)?'Firestore Rules’da /expiry/ ruxsati yo’q (403)':e.message;if(st)st.textContent='Muddat sinxroni xato: '+m;if(!/fetch|network|Load failed/i.test(e.message)&&Date.now()-exErr>6e4){exErr=Date.now();toast('Muddat sinxronlanmadi: '+m)}}
+ }catch(e){const m=e.message;if(st)st.textContent='Muddat sinxroni xato: '+m;if(!/fetch|network|Load failed/i.test(e.message)&&Date.now()-exErr>6e4){exErr=Date.now();toast('Muddat sinxronlanmadi: '+m)}}
  exBusy=false;if(exPend){exPend=false;exSoon()}}
 
 /* ===== X hisobot xodimlari: admin qo’shadi, tahrirlaydi, o’chiradi ===== */
