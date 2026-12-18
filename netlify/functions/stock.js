@@ -21,9 +21,38 @@ async function login() {
   if (!j.status) throw new Error('TSD kirish xato');
   KEY = j.data.apiKey; ST = j.data.storage; KT = Date.now();
 }
+const restsMany = async list => (await fetch(TSD + '/api/restsCheck', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ storage: ST, products: list.map(g => ({ product: g })) }) })).json();
+
+// Hamma tovarning qoldig'i (ilovadagi «Sinxronlash» tugmasi)
+async function all() {
+  const G = await guids(), uniq = [...new Set(Object.values(G))];
+  if (!KEY || Date.now() - KT > 20 * 60e3) await login();
+  const res = new Map(), batches = []; let i = 0, bad = 0;
+  for (let k = 0; k < uniq.length; k += 100) batches.push(uniq.slice(k, k + 100));
+  const worker = async () => {
+    while (i < batches.length) {
+      const b = batches[i++];
+      try {
+        let j = await restsMany(b);
+        if (j.status === false) { await login(); j = await restsMany(b); }
+        if (j.status === false) { bad++; continue; }
+        const got = new Map(((j.data || {}).products || []).map(p => [p.product, +p.quantity || 0]));
+        for (const g of b) res.set(g, got.has(g) ? got.get(g) : 0);   // qaytmagan = 0
+      } catch (e) { bad++; }
+    }
+  };
+  await Promise.all(Array.from({ length: 9 }, worker));
+  const q = {}; let n = 0;
+  for (const pk in G) if (res.has(G[pk])) { q[pk] = res.get(G[pk]); n++; }
+  if (!n) throw new Error('TSD javob bermadi');
+  return { ok: true, n, total: Object.keys(G).length, bad, q, t: Date.now() };
+}
 const rests = async g => (await fetch(TSD + '/api/restsCheck', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ storage: ST, products: [{ product: g }] }) })).json();
 
 exports.handler = async e => {
+  if (((e.queryStringParameters || {}).all) === '1') {
+    try { return J(200, await all()); } catch (er) { return J(502, { ok: false, error: String(er.message || er) }); }
+  }
   const bc = String((e.queryStringParameters || {}).bc || '').replace(/\D/g, '');
   if (bc.length < 6 || bc.length > 20) return J(400, { ok: false, error: 'bc noto‘g‘ri' });
   try {
